@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LangChain AI Agent</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; background: #f0f2f5; display: flex; justify-content: center; padding: 40px 20px; }
+        .container { background: white; border-radius: 12px; padding: 32px; width: 100%; max-width: 700px; box-shadow: 0 2px 12px rgba(0,0,0,0.1); }
+        h1 { font-size: 24px; color: #1a1a1a; margin-bottom: 8px; }
+        p.subtitle { color: #666; font-size: 14px; margin-bottom: 28px; }
+        .examples { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+        .example-btn { background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 20px; padding: 6px 14px; font-size: 13px; cursor: pointer; color: #475569; transition: all 0.2s; }
+        .example-btn:hover { background: #dbeafe; border-color: #93c5fd; color: #1d4ed8; }
+        label { font-size: 13px; font-weight: 600; color: #444; display: block; margin-bottom: 8px; }
+        textarea { width: 100%; padding: 12px; border: 1.5px solid #e5e7eb; border-radius: 8px; font-size: 14px; resize: vertical; min-height: 80px; margin-bottom: 10px; }
+        textarea:focus { outline: none; border-color: #2563eb; }
+        button#askBtn { background: #2563eb; color: white; border: none; padding: 10px 20px; border-radius: 8px; font-size: 14px; cursor: pointer; width: 100%; margin-bottom: 24px; }
+        button#askBtn:hover { background: #1d4ed8; }
+        button#askBtn:disabled { background: #93c5fd; cursor: not-allowed; }
+        .answer-section { margin-top: 8px; }
+        .answer-box { background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 8px; padding: 16px; font-size: 14px; color: #1a1a1a; line-height: 1.7; min-height: 60px; white-space: pre-wrap; }
+        .tool-badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; margin-bottom: 12px; }
+        .tool-search { background: #dbeafe; color: #1e40af; }
+        .tool-calc { background: #dcfce7; color: #166534; }
+        .tool-general { background: #f3e8ff; color: #6b21a8; }
+        .loading { display: flex; align-items: center; gap: 8px; color: #2563eb; font-size: 14px; }
+        .dot { width: 8px; height: 8px; border-radius: 50%; background: #2563eb; animation: bounce 1.2s infinite; }
+        .dot:nth-child(2) { animation-delay: 0.2s; }
+        .dot:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes bounce { 0%, 80%, 100% { transform: scale(0.6); } 40% { transform: scale(1); } }
+        hr { border: none; border-top: 1px solid #f1f5f9; margin: 20px 0; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>🤖 LangChain AI Agent</h1>
+    <p class="subtitle">An intelligent agent that thinks, searches the web, and calculates to answer your questions.</p>
+
+    <label>Try an example:</label>
+    <div class="examples">
+        <button class="example-btn" onclick="setQuestion('What is the latest news about artificial intelligence?')">🔍 Latest AI news</button>
+        <button class="example-btn" onclick="setQuestion('What is 15% of 8500?')">🔢 Calculate 15% of 8500</button>
+        <button class="example-btn" onclick="setQuestion('What is the square root of 1764 plus 100?')">📐 Square root + math</button>
+        <button class="example-btn" onclick="setQuestion('Who is the current CEO of Google and what is 2 to the power of 10?')">🧠 Search + calculate</button>
+    </div>
+
+    <hr>
+
+    <label>Ask your question:</label>
+    <textarea id="question" placeholder="e.g. What is the current price of gold? or What is 25 * 48?"></textarea>
+    <button id="askBtn" onclick="askAgent()">Ask Agent</button>
+
+    <div class="answer-section">
+        <label>Answer</label>
+        <div id="toolUsed"></div>
+        <div class="answer-box" id="answer">Your answer will appear here...</div>
+    </div>
+</div>
+
+<script>
+    function setQuestion(q) {
+        document.getElementById('question').value = q;
+        document.getElementById('question').focus();
+    }
+
+    async function askAgent() {
+        const question = document.getElementById('question').value.trim();
+        const answerBox = document.getElementById('answer');
+        const askBtn = document.getElementById('askBtn');
+        const toolUsed = document.getElementById('toolUsed');
+
+        if (!question) {
+            answerBox.textContent = 'Please type a question first.';
+            return;
+        }
+
+        askBtn.disabled = true;
+        toolUsed.innerHTML = '';
+        answerBox.innerHTML = '<div class="loading"><div class="dot"></div><div class="dot"></div><div class="dot"></div><span>Agent is thinking...</span></div>';
+
+        try {
+            const response = await fetch('/ask', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ question: question })
+            });
+            const data = await response.json();
+
+            const q = question.toLowerCase();
+            let badge = '';
+            if (q.includes('news') || q.includes('current') || q.includes('latest') || q.includes('who is') || q.includes('what is the')) {
+                badge = '<span class="tool-badge tool-search">🔍 Used Web Search</span>';
+            } else if (q.match(/[\d\+\-\*\/\%]/) || q.includes('calculate') || q.includes('sqrt') || q.includes('percent')) {
+                badge = '<span class="tool-badge tool-calc">🔢 Used Calculator</span>';
+            } else {
+                badge = '<span class="tool-badge tool-general">🧠 Used General Knowledge</span>';
+            }
+
+            toolUsed.innerHTML = badge;
+            answerBox.textContent = data.answer;
+        } catch (error) {
+            answerBox.textContent = 'Something went wrong. Please try again.';
+        }
+
+        askBtn.disabled = false;
+    }
+</script>
+</body>
+</html>
